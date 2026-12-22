@@ -105,16 +105,16 @@ button:disabled{opacity:.65}
 <h2>접수했습니다</h2><strong id="number"></strong><p id="summary"></p>
 <section class="group" id="reading" hidden>
 <h3>영수증에서 읽은 내용</h3>
-<p id="lines"></p>
+<p id="lines" role="status"></p>
 <p id="warnings" class="error"></p>
-<small>다른 점이 있으면 회계 담당자에게 알려 주세요.</small>
+<small id="contact">다른 점이 있으면 회계 담당자에게 알려 주세요.</small>
 </section>
 <button class="primary" id="again">한 건 더 올리기</button>
 </section>
 </main>
 <script>
 var START = new URLSearchParams(location.search).get('m')==='advance'?'advance':'';
-var LISTS = null;
+var LISTS = {"items":[{"name":"행사 식사","type":"영수처리"},{"name":"간식·카페","type":"영수처리"},{"name":"행사 활동비","type":"영수처리"},{"name":"행사 준비·물품","type":"영수처리"},{"name":"찬양팀 모임 식사","type":"영수처리"},{"name":"새벽기도 후 식사","type":"영수처리"},{"name":"리더모임 식사","type":"영수처리"},{"name":"선물","type":"영수처리"},{"name":"소그룹(목장) 지원비","type":"지급건"},{"name":"대회·수련회 지원비","type":"지급건"},{"name":"상금","type":"지급건"},{"name":"축하금","type":"지급건"},{"name":"교회지원금","type":"수입"},{"name":"지명헌금","type":"수입"},{"name":"회비","type":"수입"},{"name":"찬조금","type":"수입"},{"name":"이자","type":"수입"},{"name":"상금(받음)","type":"수입"},{"name":"이월금","type":"수입"},{"name":"오입금·수수료","type":"기타"},{"name":"확인 필요","type":"기타"},{"name":"행사비 미리 받기","type":"지급건"}],"events":["신입생환영회","겨울수련회","코스타 제주","야유회","여름수련회","SFC 대학생대회","삼다청 수련회","추석 윷놀이","찬양경연대회","성탄의 밤"]};
 const $ = id => document.getElementById(id), form = document.querySelector('form');
 const other = '기타 (비고에 적기)';
 const order = ['files','bank','holder','account','amount','item','event','name','note'];
@@ -240,13 +240,19 @@ function fileType(file) {
   if (/\.pdf$/i.test(file.name)) return 'application/pdf';
   return /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(file.name)?'image/':'';
 }
+let queue=Promise.resolve();
 function add(files) {
   if (sending) return;
   if (files.length+selected.length>10 || files.some(f=>fileType(f)!=='application/pdf' && !fileType(f).startsWith('image/'))) {
     mark('files','사진과 PDF만 최대 10개까지 선택해 주세요.');
     $('drop').focus(); return;
   }
-  for (const file of files) selected.push({file,pdf:fileType(file)==='application/pdf',url:URL.createObjectURL(file)});
+  for (const file of files) {
+    const entry={file,pdf:fileType(file)==='application/pdf',url:URL.createObjectURL(file)};
+    selected.push(entry);
+    entry.ready=queue.then(()=>selected.includes(entry) ? prepare(entry) : null);
+    queue=entry.ready.then(()=>{},()=>{});
+  }
   mark('files',''); render();
 }
 $('drop').onclick=()=>$('picker').click();
@@ -254,7 +260,7 @@ $('picker').onchange=function(){add([...this.files]);this.value='';};
 $('drop').ondragover=e=>e.preventDefault();
 $('drop').ondrop=e=>{e.preventDefault();add([...e.dataTransfer.files]);};
 class PhotoError extends Error {}
-async function prepare({file,url,pdf},number) {
+async function prepare({file,url,pdf}) {
   let blob=file;
   if (!pdf) {
     let image;
@@ -271,7 +277,7 @@ async function prepare({file,url,pdf},number) {
       blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.82));
       if (!blob) throw new Error();
     } catch {
-      throw new PhotoError(number+'번째 사진을 이 기기에서 열 수 없습니다. 사진을 화면 캡처해서 다시 올려 주세요.');
+      throw new PhotoError('번째 사진을 이 기기에서 열 수 없습니다. 사진을 화면 캡처해서 다시 올려 주세요.');
     } finally {
       if (image && image.close) image.close();
       canvas.width=canvas.height=0;
@@ -288,12 +294,26 @@ async function prepare({file,url,pdf},number) {
 window.addEventListener('beforeunload',e=>{
   if (sending) { e.preventDefault(); e.returnValue=''; }
 });
-let readingTimer;
+function showReading(requestKey,initial) {
+  $('warnings').hidden=$('contact').hidden=true;
+  $('lines').textContent='영수증을 읽고 있습니다… 창을 닫으셔도 됩니다.';
+  function finish(result) {
+    if (key!==requestKey) return;
+    const read=result && result.ok && result.read;
+    $('lines').textContent=read ? read.lines.join('\n') :
+      '지금은 영수증을 읽지 못했습니다. 접수는 끝났으니 그대로 두셔도 됩니다.';
+    if (read) {
+      $('warnings').textContent=read.warnings.join('\n');
+      $('warnings').hidden=!read.warnings.length;
+      $('contact').hidden=false;
+    }
+  }
+  if (initial) return finish({ok:true,read:initial});
+  try {
+    google.script.run.withFailureHandler(()=>finish()).withSuccessHandler(finish).readRequest(requestKey);
+  } catch { finish(); }
+}
 function busy(value) {
-  clearTimeout(readingTimer);
-  if (value && selected.length) readingTimer=setTimeout(()=>{
-    $('send').textContent='영수증을 읽고 있습니다… (15초쯤)';
-  },4000);
   sending=$('fields').disabled=$('send').disabled=value;
   $('send').textContent=value?'보내는 중입니다…':'보내기';
 }
@@ -329,14 +349,14 @@ form.onsubmit=async e=>{
   try {
     let total=0;
     for (const entry of selected) {
-      const result=await prepare(entry,p.files.length+1);
+      const result=await entry.ready;
       total+=result.size;
       if (total>25*1024*1024) throw new Error();
       p.files.push(result.file);
     }
   } catch (error) {
     busy(false);
-    show({files:error instanceof PhotoError ? error.message :
+    show({files:error instanceof PhotoError ? (p.files.length+1)+error.message :
       '파일을 읽을 수 없거나 크기가 너무 큽니다. 파일당 5MB, 총 25MB까지 가능합니다.'});
     return;
   }
@@ -346,13 +366,9 @@ form.onsubmit=async e=>{
       if (!result.ok) return result.errors?show(result.errors):fail(result.message);
       $('number').textContent='접수번호 '+result.id;
       $('summary').textContent=[p.type,p.item,p.event,p.amount && p.amount+'원','첨부 '+p.files.length+'개'].filter(Boolean).join(' · ');
-      $('reading').hidden=!result.read;
-      if (result.read) {
-        $('lines').textContent=result.read.lines.join('\n');
-        $('warnings').textContent=result.read.warnings.join('\n');
-        $('warnings').hidden=!result.read.warnings.length;
-      }
+      $('reading').hidden=!(result.reading || result.read);
       form.hidden=true; $('done').hidden=false; $('done').focus({preventScroll:true}); scrollTo(0,0);
+      if (result.reading || result.read) showReading(p.key,result.read);
     }).submitRequest(p);
   } catch { fail(); }
 };
@@ -369,7 +385,7 @@ setLists(LISTS);
 resetForm();
 </script>
 <script>
-var google=(function transport(EXEC_URL) {
+var google=(function transport(EXEC_URL,clean) {
   async function request(endpoint,options) {
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),120000);
@@ -383,6 +399,7 @@ var google=(function transport(EXEC_URL) {
     return {
       withSuccessHandler(fn){return runner(fn,failure)},
       withFailureHandler(fn){return runner(success,fn)},
+      readRequest(key){return this.submitRequest({action:'read',key})},
       submitRequest(payload){
         return request(EXEC_URL,{method:'POST',body:JSON.stringify(payload),
           headers:{'content-type':'text/plain;charset=utf-8'}}).then(success,failure);
@@ -392,16 +409,23 @@ var google=(function transport(EXEC_URL) {
   async function load(attempt) {
     try {
       const data=await request(EXEC_URL+'?api=lists',{});
-      if (!data.ok || !Array.isArray(data.items) || !Array.isArray(data.events)) throw new Error();
-      setLists(data);
+      const lists=clean(data);
+      if (!data.ok || !lists) throw new Error();
+      if (JSON.stringify(globalThis.LISTS)!==JSON.stringify(lists)) setLists(lists);
     } catch {
+      if (globalThis.LISTS) return;
       if (attempt<2) setTimeout(()=>load(attempt+1),[2000,5000][attempt]);
       else setLists({failed:true,items:[],events:[]});
     }
   }
   load(0);
   return {script:{run:runner()}};
-})("https://script.google.com/macros/s/AKfycbyuSe1o0mg5o9eNZs_HotTHZZdE80fHBLIWaLcQhv6qIG3MLax5t50SPABj30D4yDU-uQ/exec");
+})("https://script.google.com/macros/s/AKfycbyuSe1o0mg5o9eNZs_HotTHZZdE80fHBLIWaLcQhv6qIG3MLax5t50SPABj30D4yDU-uQ/exec",function publicLists(data) {
+  if (!Array.isArray(data?.items) || !Array.isArray(data.events) ||
+      !data.items.every(i=>typeof i?.name==='string' && typeof i.type==='string') ||
+      !data.events.every(e=>typeof e==='string')) return null;
+  return {items:data.items.map(({name,type})=>({name,type})),events:data.events};
+});
 </script>
 </body>
 </html>
