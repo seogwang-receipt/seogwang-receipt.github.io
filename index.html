@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="청년부 영수증 올리기">
+<meta property="og:description" content="영수증 사진과 계좌만 올리면 됩니다.">
+<meta property="og:type" content="website">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>청년부 영수증 올리기</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:only light}
+body{margin:auto;padding:24px 18px 48px;max-width:560px;background:white;color:#37352f;font:16px/1.5 system-ui,sans-serif;word-break:keep-all}
+h1{font-size:24px;line-height:1.3;margin:4px 0 20px}
+h2{font-size:17px;margin:0}
+.group{border-top:1px solid #e9e9e7;margin-top:24px;padding-top:20px}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+button,input,textarea,select,.choice span{font:inherit;color:inherit;background:white;border:1px solid #dcdbd7;border-radius:8px;min-height:48px;width:100%;padding:10px 12px}
+textarea{resize:vertical;display:block}
+::placeholder{color:#75746e;opacity:1}
+select{-webkit-appearance:none;appearance:none;padding-right:36px;text-overflow:ellipsis;background:linear-gradient(45deg,transparent 50%,#676660 50%) right 18px center/6px 6px no-repeat,linear-gradient(135deg,#676660 50%,transparent 50%) right 12px center/6px 6px no-repeat,white}
+button,.choice,label{cursor:pointer}
+label{display:block;margin:16px 0 6px;font-weight:600}
+.req::after{content:'필수';margin-left:6px;font-size:13px;font-weight:400;color:#30664e}
+small{display:block;font-size:14px;color:#676660;font-weight:400;margin-top:4px}
+.pair{display:flex;gap:10px}
+.pair>div{flex:1;min-width:0}
+.choice{display:flex;gap:8px}
+.choice label{margin:0;flex:1;position:relative}
+.choice span{display:block;text-align:center;height:100%;font-weight:600;padding:10px 6px}
+.choice small{margin-top:2px}
+.choice input{position:absolute;opacity:0;width:1px}
+.choice input:checked+span{background:#eef6f2;border-color:#30664e;box-shadow:inset 0 0 0 1px #30664e;color:#21543e}
+.choice input:focus-visible+span,:focus-visible{outline:2px solid #30664e;outline-offset:2px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:-1px;border-color:#30664e}
+#message:focus,#done:focus{outline:0}
+#drop{border:1px dashed #a9a8a3;background:#fafaf9;min-height:104px;margin-top:20px}
+#drop.has{min-height:48px}
+#drop.has small{display:none}
+.mouse{display:none}
+@media (hover:hover) and (pointer:fine){.mouse{display:inline}.touch{display:none}}
+#files{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+#files:empty{display:none}
+#files div{position:relative;height:88px;border:1px solid #e9e9e7;border-radius:8px;overflow:hidden;padding:0 34px 0 8px;display:flex;align-items:center;font-size:13px;line-height:1.3;word-break:break-all}
+#files img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
+#files button{position:absolute;top:0;right:0;width:40px;min-height:40px;padding:0;border:0;background:none;font-size:0}
+#files button::before{content:'\00d7';position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;background:#37352f;color:white;font-size:19px;line-height:25px}
+#check{margin-top:20px}
+#number{display:block;font-size:20px;margin-top:4px}
+#summary{margin:4px 0 0;color:#676660}
+#reading h3{font-size:15px;margin:0 0 4px}
+#reading p{white-space:pre-line;overflow-wrap:anywhere;margin:0 0 8px}
+#reading small{margin:0}
+.primary{margin-top:24px;min-height:52px;background:#285944;border-color:#285944;color:white;font-weight:600}
+button:disabled{opacity:.65}
+[aria-invalid=true]{border-color:#a33625!important}
+.error{color:#a33625;font-size:14px}
+.error:not(:empty){margin-top:4px}
+#message:not(:empty){margin-top:16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>청년부 영수증 올리기</h1>
+<form novalidate>
+<fieldset id="fields">
+<div class="choice" role="radiogroup" aria-label="종류">
+<label><input type="radio" name="type" value="영수처리" checked><span>영수처리<small>이미 쓴 돈을 알려요</small></span></label>
+<label><input type="radio" name="type" value="지급건"><span>지급건<small>보내야 할 돈이 있어요</small></span></label>
+</div>
+<input hidden id="picker" type="file" multiple accept="image/*,application/pdf">
+<button type="button" id="drop"><strong id="photoTitle"></strong><small><span class="touch">눌러서 찍거나 고르세요</span><span class="mouse">눌러서 고르거나 여기에 끌어다 놓으세요</span><br>여러 장 가능 (최대 10장, PDF도 됩니다)</small></button>
+<div id="files"></div>
+<div class="choice" id="check" role="radiogroup" aria-label="어떤 돈으로 냈나요?">
+<label><input type="radio" name="paid" value="mine" checked><span>내 돈으로 냈어요<small>계좌로 돌려받아요</small></span></label>
+<label><input type="radio" name="paid" value="advance"><span>미리 받은 돈으로 썼어요<small>영수증만 올리면 돼요</small></span></label>
+</div>
+<div class="group" id="details">
+<h2 id="accountTitle"></h2><small>이체할 때만 쓰고 회계 담당자만 봅니다</small>
+<div class="pair">
+<div><label class="req" for="bank">은행</label><input id="bank" maxlength="30" placeholder="예: 제주은행"></div>
+<div><label class="req" for="holder">예금주</label><input id="holder" maxlength="30"></div>
+</div>
+<label class="req" for="account">계좌번호</label><input id="account" inputmode="numeric" type="text">
+</div>
+<div class="group">
+<h2 id="contentTitle"></h2><small>'필수' 표시가 없는 칸은 비워 두셔도 됩니다</small>
+<label for="amount" id="amountLabel">금액 (원)</label><input id="amount" inputmode="numeric">
+<small id="hint">비워 두면 영수증을 보고 채웁니다</small>
+<label for="item" id="itemLabel">용도</label><select id="item"></select><small id="listWarning" role="status"></small>
+<label for="event">행사·모임</label><select id="event"></select>
+<label for="name" id="nameLabel">올리는 사람 이름</label><input id="name" maxlength="30">
+<small id="nameHint">예금주와 다르면 적어 주세요</small>
+<label for="note" id="noteLabel">비고</label><textarea id="note" maxlength="500" rows="3" placeholder="예: 소그룹 6명, 성탄의 밤 간식"></textarea>
+</div>
+<div id="message" role="alert" class="error" tabindex="-1"></div>
+<button class="primary" id="send">보내기</button>
+</fieldset>
+</form>
+<section hidden id="done" tabindex="-1">
+<h2>접수했습니다</h2><strong id="number"></strong><p id="summary"></p>
+<section class="group" id="reading" hidden>
+<h3>영수증에서 읽은 내용</h3>
+<p id="lines"></p>
+<p id="warnings" class="error"></p>
+<small>다른 점이 있으면 회계 담당자에게 알려 주세요.</small>
+</section>
+<button class="primary" id="again">한 건 더 올리기</button>
+</section>
+</main>
+<script>
+var START = new URLSearchParams(location.search).get('m')==='advance'?'advance':'';
+var LISTS = null;
+const $ = id => document.getElementById(id), form = document.querySelector('form');
+const other = '기타 (비고에 적기)';
+const order = ['files','bank','holder','account','amount','item','event','name','note'];
+const control = k => $(k === 'files' ? 'drop' : k);
+const errors = {};
+for (const k of order) {
+  const el = document.createElement('div');
+  el.className = 'error';
+  el.id = 'error-'+k;
+  el.setAttribute('aria-live','polite');
+  $(k).after(el);
+  control(k).setAttribute('aria-describedby',el.id);
+  errors[k] = el;
+  $(k).addEventListener('input',()=>mark(k,''));
+}
+function mark(k,text) {
+  errors[k].textContent=text;
+  control(k).setAttribute('aria-invalid',!!text);
+}
+function show(issues) {
+  let first;
+  for (const k of order) {
+    mark(k,issues[k] || '');
+    if (!first && issues[k]) first = control(k);
+  }
+  if (first) first.focus();
+  else if (Object.keys(issues).length) fail(Object.values(issues)[0]);
+  return !!first;
+}
+function options(id, label, values) {
+  $(id).replaceChildren(new Option(label,''));
+  for (const value of values) $(id).add(new Option(value,value));
+}
+function fillItems(value) {
+  const type=form.elements.type.value;
+  if (!LISTS) return options('item','불러오는 중입니다…',[]);
+  if (!LISTS.failed) {
+    const names=LISTS.items.filter(i=>i.type===type).map(i=>i.name);
+    options('item','골라 주세요',names.concat(other));
+    if (value) $('item').value=value;
+  } else $('item').replaceChildren(new Option(other,other));
+}
+function setLists(lists) {
+  LISTS=lists;
+  const event=$('event').value;
+  $('item').disabled=$('event').disabled=!lists;
+  options('event',lists?'해당 없음':'불러오는 중입니다…',lists?lists.events:[]);
+  if (event && lists && lists.events.includes(event)) $('event').value=event;
+  fillItems($('item').value);
+  noteRule();
+  $('listWarning').textContent=lists && lists.failed ?
+    '목록을 불러오지 못했습니다. 기타를 고르고 비고에 적어 주세요.' : '';
+}
+let pay, key, sending=false, selected=[], remembered={};
+function details() {
+  const hide = !pay && form.elements.paid.value === 'advance';
+  $('name').required = $('nameHint').hidden = hide;
+  $('nameLabel').className = hide ? 'req' : '';
+  mark('name','');
+  $('details').hidden = hide;
+  for (const k of ['bank','account','holder']) {
+    $(k).required = !hide;
+    if (hide) mark(k,'');
+  }
+}
+function noteRule() {
+  $('note').required = $('item').value === other;
+  $('noteLabel').className = $('note').required ? 'req' : '';
+  mark('note','');
+}
+function mode() {
+  const type = form.elements.type.value;
+  pay = type === '지급건';
+  $('check').hidden = pay;
+  $('hint').hidden = pay;
+  $('accountTitle').textContent = pay ? '보낼 계좌' : '돌려받을 계좌';
+  $('contentTitle').textContent = pay ? '보낼 내용' : '쓴 내용';
+  photoTitle();
+  $('amountLabel').className = $('itemLabel').className = pay ? 'req' : '';
+  $('amount').required = $('item').required = pay;
+  fillItems(remembered[type]);
+  details(); noteRule(); show({});
+}
+form.onchange = e => {
+  if (e.target.name === 'type') mode();
+  if (e.target.name === 'paid') details();
+  if (e.target === $('item')) {
+    remembered[form.elements.type.value] = $('item').value;
+    noteRule();
+  }
+};
+$('amount').oninput = function(){
+  this.value = this.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'').replace(/\B(?=(\d{3})+(?!\d))/g,',');
+};
+function photoTitle() {
+  $('drop').className=selected.length?'has':'';
+  $('photoTitle').className=pay||selected.length?'':'req';
+  $('photoTitle').textContent=selected.length?'사진 더 올리기':'영수증 사진'+(pay?' (있으면)':'');
+}
+function render() {
+  photoTitle();
+  $('files').replaceChildren();
+  selected.forEach((entry,i)=>{
+    const row=document.createElement('div'), remove=document.createElement('button');
+    if (entry.pdf) row.textContent=entry.file.name;
+    else {
+      const img=new Image();
+      img.onerror=()=>img.replaceWith(entry.file.name);
+      img.src=entry.url; img.alt='영수증 '+(i+1);
+      row.append(img);
+    }
+    remove.type='button'; remove.textContent='삭제';
+    remove.setAttribute('aria-label',(i+1)+'번째 첨부 파일 삭제');
+    remove.onclick=()=>{
+      URL.revokeObjectURL(entry.url);
+      selected.splice(i,1); render(); mark('files',''); $('drop').focus();
+    };
+    row.append(remove); $('files').append(row);
+  });
+}
+function fileType(file) {
+  if (file.type) return file.type;
+  if (/\.pdf$/i.test(file.name)) return 'application/pdf';
+  return /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(file.name)?'image/':'';
+}
+function add(files) {
+  if (sending) return;
+  if (files.length+selected.length>10 || files.some(f=>fileType(f)!=='application/pdf' && !fileType(f).startsWith('image/'))) {
+    mark('files','사진과 PDF만 최대 10개까지 선택해 주세요.');
+    $('drop').focus(); return;
+  }
+  for (const file of files) selected.push({file,pdf:fileType(file)==='application/pdf',url:URL.createObjectURL(file)});
+  mark('files',''); render();
+}
+$('drop').onclick=()=>$('picker').click();
+$('picker').onchange=function(){add([...this.files]);this.value='';};
+$('drop').ondragover=e=>e.preventDefault();
+$('drop').ondrop=e=>{e.preventDefault();add([...e.dataTransfer.files]);};
+class PhotoError extends Error {}
+async function prepare({file,url,pdf},number) {
+  let blob=file;
+  if (!pdf) {
+    let image;
+    const canvas=document.createElement('canvas');
+    try {
+      try { image=await createImageBitmap(file,{imageOrientation:'from-image'}); }
+      catch { image=new Image(); image.src=url; await image.decode(); }
+      const scale=Math.min(1,1800/Math.max(image.width,image.height));
+      canvas.width=Math.max(1,Math.round(image.width*scale));
+      canvas.height=Math.max(1,Math.round(image.height*scale));
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.82));
+      if (!blob) throw new Error();
+    } catch {
+      throw new PhotoError(number+'번째 사진을 이 기기에서 열 수 없습니다. 사진을 화면 캡처해서 다시 올려 주세요.');
+    } finally {
+      if (image && image.close) image.close();
+      canvas.width=canvas.height=0;
+    }
+  }
+  if (blob.size>5*1024*1024) throw new Error();
+  const data=await new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result.split(',')[1]);
+    reader.onerror=reject; reader.readAsDataURL(blob);
+  });
+  return {size:blob.size,file:{name:file.name,mime:pdf?'application/pdf':blob.type,data}};
+}
+window.addEventListener('beforeunload',e=>{
+  if (sending) { e.preventDefault(); e.returnValue=''; }
+});
+let readingTimer;
+function busy(value) {
+  clearTimeout(readingTimer);
+  if (value && selected.length) readingTimer=setTimeout(()=>{
+    $('send').textContent='영수증을 읽고 있습니다… (15초쯤)';
+  },4000);
+  sending=$('fields').disabled=$('send').disabled=value;
+  $('send').textContent=value?'보내는 중입니다…':'보내기';
+}
+function fail(message) {
+  busy(false);
+  $('message').textContent=message || '연결이 끊겼습니다. 다시 보내기를 눌러 주세요. 같은 내용이 두 번 접수되지 않습니다.';
+  $('send').textContent='다시 보내기';
+  $('message').focus();
+}
+form.onsubmit=async e=>{
+  e.preventDefault();
+  if (sending) return;
+  $('message').textContent='';
+  const p={key,type:form.elements.type.value,paid:pay?'mine':form.elements.paid.value,files:[]};
+  for (const k of order.slice(1)) p[k]=$(k).value.trim();
+  const issues={};
+  if (!pay && !selected.length) issues.files='영수증을 올려 주세요.';
+  if (p.paid==='advance') {
+    p.bank=p.account=p.holder='';
+    if (!p.name) issues.name='올리는 사람 이름을 적어 주세요.';
+  }
+  else {
+    if (!p.bank) issues.bank='은행 이름을 적어 주세요.';
+    if (!/^[0-9 -]+$/.test(p.account) || !/^\d{8,20}$/.test(p.account.replace(/[ -]/g,''))) issues.account='계좌번호를 숫자 8~20자리로 적어 주세요.';
+    if (!p.holder) issues.holder='예금주를 적어 주세요.';
+  }
+  const amount=Number(p.amount.replace(/,/g,''));
+  if ((pay||p.amount) && !(amount>=1 && amount<=100000000)) issues.amount='1원부터 1억 원까지 적어 주세요.';
+  if (pay && !p.item) issues.item='용도를 골라 주세요.';
+  if (p.item===other && !p.note) issues.note='비고에 용도를 적어 주세요.';
+  if (show(issues)) return;
+  busy(true);
+  try {
+    let total=0;
+    for (const entry of selected) {
+      const result=await prepare(entry,p.files.length+1);
+      total+=result.size;
+      if (total>25*1024*1024) throw new Error();
+      p.files.push(result.file);
+    }
+  } catch (error) {
+    busy(false);
+    show({files:error instanceof PhotoError ? error.message :
+      '파일을 읽을 수 없거나 크기가 너무 큽니다. 파일당 5MB, 총 25MB까지 가능합니다.'});
+    return;
+  }
+  try {
+    google.script.run.withFailureHandler(()=>fail()).withSuccessHandler(result=>{
+      busy(false);
+      if (!result.ok) return result.errors?show(result.errors):fail(result.message);
+      $('number').textContent='접수번호 '+result.id;
+      $('summary').textContent=[p.type,p.item,p.event,p.amount && p.amount+'원','첨부 '+p.files.length+'개'].filter(Boolean).join(' · ');
+      $('reading').hidden=!result.read;
+      if (result.read) {
+        $('lines').textContent=result.read.lines.join('\n');
+        $('warnings').textContent=result.read.warnings.join('\n');
+        $('warnings').hidden=!result.read.warnings.length;
+      }
+      form.hidden=true; $('done').hidden=false; $('done').focus({preventScroll:true}); scrollTo(0,0);
+    }).submitRequest(p);
+  } catch { fail(); }
+};
+function resetForm() {
+  form.reset(); remembered={};
+  form.elements.paid.value=START==='advance'?'advance':'mine';
+  selected.forEach(x=>URL.revokeObjectURL(x.url)); selected=[]; render();
+  key=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+  $('done').hidden=true; form.hidden=false; $('message').textContent='';
+  mode();
+}
+$('again').onclick=()=>{resetForm();form.elements.type[0].focus();};
+setLists(LISTS);
+resetForm();
+</script>
+<script>
+var google=(function transport(EXEC_URL) {
+  async function request(endpoint,options) {
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),120000);
+    try {
+      const response=await fetch(endpoint,{credentials:'omit',redirect:'follow',signal:controller.signal,...options});
+      if (!response.ok) throw new Error();
+      return await response.json();
+    } finally { clearTimeout(timer); }
+  }
+  function runner(success,failure) {
+    return {
+      withSuccessHandler(fn){return runner(fn,failure)},
+      withFailureHandler(fn){return runner(success,fn)},
+      submitRequest(payload){
+        return request(EXEC_URL,{method:'POST',body:JSON.stringify(payload),
+          headers:{'content-type':'text/plain;charset=utf-8'}}).then(success,failure);
+      }
+    };
+  }
+  async function load(attempt) {
+    try {
+      const data=await request(EXEC_URL+'?api=lists',{});
+      if (!data.ok || !Array.isArray(data.items) || !Array.isArray(data.events)) throw new Error();
+      setLists(data);
+    } catch {
+      if (attempt<2) setTimeout(()=>load(attempt+1),[2000,5000][attempt]);
+      else setLists({failed:true,items:[],events:[]});
+    }
+  }
+  load(0);
+  return {script:{run:runner()}};
+})("https://script.google.com/macros/s/AKfycbyuSe1o0mg5o9eNZs_HotTHZZdE80fHBLIWaLcQhv6qIG3MLax5t50SPABj30D4yDU-uQ/exec");
+</script>
+</body>
+</html>
